@@ -64,8 +64,8 @@ pub const QUIT_CONFIRMATION: Duration = Duration::from_secs(3);
 pub const ESCAPE_INTERRUPT_WINDOW: Duration = Duration::from_secs(1);
 pub const ESCAPE_CLEAR_WINDOW: Duration = Duration::from_millis(500);
 pub const AUTOSCROLL_STEP: Duration = Duration::from_millis(50);
-pub const TOOL_PREVIEW_LINES: usize = 6;
-pub const DIFF_PREVIEW_LINES: usize = 40;
+pub const TOOL_PREVIEW_LINES: usize = 0;
+pub const DIFF_PREVIEW_LINES: usize = 0;
 const PROGRAM_STATUS_APP: &str = "nanocode";
 
 pub enum AppEvent {

@@ -353,7 +353,7 @@ impl Transcript {
             revision: 0,
             scroll: 0,
             mode: DisplayMode::Collapsed,
-            reasoning: true,
+            reasoning: false,
             quiet: false,
             policy,
             last_height: 0,
@@ -1467,12 +1467,11 @@ impl RenderContext<'_> {
                 let render = |stable: &Stable, highlights: &mut markdown::Highlights| {
                     markdown::render_from(
                         text,
-                        stable.bytes,
-                        stable.blocks,
-                        stable.continuation,
+                        (stable.bytes, stable.blocks, stable.continuation),
                         width,
                         theme,
                         highlights,
+                        self.mode == DisplayMode::Collapsed,
                     )
                 };
                 let mut rendered_text = render(&stable, highlights);
@@ -1845,8 +1844,10 @@ impl RenderContext<'_> {
             .width
             .saturating_sub(u16::try_from(indent.len() + 4).unwrap_or(u16::MAX));
         let gutter = Style::default().fg(theme.border());
-        let show_input =
-            !self.quiet && (!nested || !collapsed || tool.input_body == ToolBody::Diff);
+        let show_input = !collapsed
+            || (!self.quiet
+                && self.limit(tool.input_body) > 0
+                && (!nested || tool.input_body == ToolBody::Diff));
         if show_input && !tool.input.trim().is_empty() {
             let part = Part::Input(id);
             let form = (tool.input_body, inner, self.mode);
@@ -1900,9 +1901,10 @@ impl RenderContext<'_> {
         };
         let output = output.as_ref();
         let show_output = !(collapsed && failed_inline(tool))
-            && ((!nested && !self.quiet && tool.output_preview)
-                || !collapsed
-                || tool.unsuccessful());
+            && (!collapsed
+                || (self.limit(tool.output_body) > 0
+                    && ((!nested && !self.quiet && tool.output_preview)
+                        || tool.unsuccessful())));
         if show_output && !output.trim().is_empty() {
             let (body, language) = if self.mode == DisplayMode::Raw {
                 (ToolBody::Text, "")
