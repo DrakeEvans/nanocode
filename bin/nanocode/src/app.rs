@@ -59,8 +59,8 @@ pub(crate) enum Redraw {
 pub const SPINNER_FRAME: Duration = Duration::from_millis(80);
 pub const QUIT_CONFIRMATION: Duration = Duration::from_secs(2);
 pub const AUTOSCROLL_STEP: Duration = Duration::from_millis(50);
-pub const TOOL_PREVIEW_LINES: usize = 6;
-pub const DIFF_PREVIEW_LINES: usize = 40;
+pub const TOOL_PREVIEW_LINES: usize = 0;
+pub const DIFF_PREVIEW_LINES: usize = 0;
 
 pub enum AppEvent {
     Reload,

@@ -101,6 +101,7 @@ pub(crate) fn render_with(
         theme,
         highlights,
         breaks,
+        false,
     )
     .layout
 }
@@ -146,21 +147,13 @@ struct Items {
 
 pub(crate) fn render_from(
     markdown: &str,
-    start: usize,
-    blocks: usize,
-    continuation: Continuation,
+    from: (usize, usize, Continuation),
     width: u16,
     theme: &Theme,
     highlights: &mut Highlights,
+    fold: bool,
 ) -> Rendered {
-    render_lines(
-        markdown,
-        (start, blocks, continuation),
-        width,
-        theme,
-        highlights,
-        true,
-    )
+    render_lines(markdown, from, width, theme, highlights, true, fold)
 }
 
 /// Renders from `(start, blocks, continuation)`; with `breaks`, a line break stays one.
@@ -171,6 +164,7 @@ fn render_lines(
     theme: &Theme,
     highlights: &mut Highlights,
     breaks: bool,
+    fold: bool,
 ) -> Rendered {
     let text = &markdown[start..];
     let span = nanocode_trace::info_span!(
@@ -206,6 +200,7 @@ fn render_lines(
     renderer.block = blocks;
     renderer.continued = start > 0;
     renderer.breaks = breaks;
+    renderer.fold = fold;
     let mut depth = 0_usize;
     let mut boundary = None;
     let mut trailing = None;
@@ -498,6 +493,7 @@ struct Renderer<'a> {
     continued: bool,
     /// Soft line breaks break the line, as chat messages read.
     breaks: bool,
+    fold: bool,
     anchor: bool,
     cut: Option<Cut>,
     group: Option<(usize, usize)>,
@@ -553,6 +549,7 @@ impl<'a> Renderer<'a> {
             highlighted: 0,
             continued: false,
             breaks: false,
+            fold: false,
             anchor: false,
             cut: None,
             group: None,
@@ -782,6 +779,15 @@ impl<'a> Renderer<'a> {
                 Event::SoftBreak | Event::HardBreak => code.push('\n'),
                 _ => {}
             }
+        }
+        if self.fold {
+            let lines = code.split_terminator('\n').count();
+            self.push_line(
+                folded_code_block(language.as_deref(), lines, self.width, self.theme),
+                Some(range),
+            );
+            self.blank();
+            return;
         }
         let is_diff = language.as_deref().is_some_and(is_diff_language);
         if is_diff {
@@ -1640,6 +1646,35 @@ fn code_block_header(language: Option<&str>, width: u16, theme: &Theme) -> Line<
         ),
         Span::styled(format!(" {}╮", "─".repeat(usize::from(fill))), border),
     ])
+}
+
+fn folded_code_block(
+    language: Option<&str>,
+    lines: usize,
+    width: u16,
+    theme: &Theme,
+) -> Line<'static> {
+    let muted = Style::default().fg(theme.muted());
+    let unit = if lines == 1 { "line" } else { "lines" };
+    let count = format!(" · {lines} {unit}");
+    let hint = "  (ctrl+o)";
+    let taken = u16::try_from(2 + unicode::width(&count) + hint.len()).unwrap_or(u16::MAX);
+    let language = truncate_graphemes(language.unwrap_or("code"), width.saturating_sub(taken));
+    let spans = [
+        Span::styled("▸ ", muted),
+        Span::styled(
+            language,
+            Style::default()
+                .fg(theme.accent())
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(count, muted),
+        Span::styled(hint, Style::default().fg(theme.border())),
+    ];
+    wrap_spans(&spans, width, true)
+        .into_iter()
+        .next()
+        .unwrap_or_default()
 }
 
 pub(crate) fn truncate_graphemes(text: &str, width: u16) -> String {
