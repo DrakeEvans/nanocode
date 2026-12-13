@@ -1037,16 +1037,6 @@ fn reader() -> std::io::Result<std::process::Command> {
 }
 
 #[cfg(unix)]
-fn hand_over() -> std::io::Result<()> {
-    std::process::exit(nanocode_process::hand_over(reader()?)?.into())
-}
-
-#[cfg(not(unix))]
-const fn hand_over() -> std::io::Result<()> {
-    Ok(())
-}
-
-#[cfg(unix)]
 fn leave_reader() -> std::io::Result<()> {
     if nanocode_process::leave_reader(reader()?)? {
         eprintln!(
